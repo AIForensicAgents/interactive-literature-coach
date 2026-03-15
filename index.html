@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Interactive Literature Coach</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/marked@9.1.6/marked.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Inter', sans-serif; }
+.font-serif { font-family: 'Merriweather', serif; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 4px; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-dot { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.animate-fade { animation: fadeIn 0.3s ease-out; }
+.animate-slide { animation: slideUp 0.4s ease-out; }
+.typing-dot { width: 8px; height: 8px; border-radius: 50%; background: #8b5cf6; display: inline-block; animation: pulse-dot 1.4s infinite ease-in-out both; }
+.typing-dot:nth-child(1) { animation-delay: -0.32s; }
+.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+.chat-bubble { max-width: 85%; }
+.chat-bubble p { margin-bottom: 0.5rem; }
+.chat-bubble p:last-child { margin-bottom: 0; }
+.chat-bubble ul, .chat-bubble ol { margin-left: 1.2rem; margin-bottom: 0.5rem; }
+.chat-bubble li { margin-bottom: 0.25rem; }
+.chat-bubble strong { color: #6d28d9; }
+.shimmer-bg { background: linear-gradient(90deg, #f3e8ff 25%, #ede9fe 50%, #f3e8ff 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+.tab-active { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: white; box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4); }
+.tab-inactive { background: white; color: #6b7280; border: 1px solid #e5e7eb; }
+textarea:focus, input:focus, select:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15); }
+.mode-card { transition: all 0.2s ease; }
+.mode-card:active { transform: scale(0.97); }
+.passage-preview { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+</style>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: { 50: '#f5f3ff', 100: '#ede9fe', 200: '#ddd6fe', 300: '#c4b5fd', 400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9', 800: '#5b21b6', 900: '#4c1d95' },
+        accent: { 50: '#fdf4ff', 100: '#fae8ff', 200: '#f5d0fe', 300: '#f0abfc', 400: '#e879f9', 500: '#d946ef' },
+        warm: { 50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d', 400: '#fbbf24', 500: '#f59e0b' }
+      }
+    }
+  }
+}
+</script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div id="app" class="max-w-lg mx-auto min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-primary-700 via-primary-600 to-primary-800 text-white px-4 py-3 sticky top-0 z-50 shadow-lg">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">📚</span>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Lit Coach</h1>
+          <p class="text-[10px] text-primary-200 font-medium">Your AI Literature Partner</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="showScreen('settings')" class="p-2 hover:bg-white/10 rounded-xl transition" aria-label="Settings">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+        <button onclick="showScreen('teacher')" class="p-2 hover:bg-white/10 rounded-xl transition" aria-label="Teacher Mode">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main id="main-content" class="flex-1 overflow-y-auto">
+    <!-- Home Screen -->
+    <div id="screen-home" class="p-4 animate-fade">
+      <!-- Greeting -->
+      <div class="mb-5">
+        <h2 class="text-xl font-bold text-gray-800" id="greeting-text">Hey there! 👋</h2>
+        <p class="text-sm text-gray-500 mt-1">What would you like to work on today?</p>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="grid grid-cols-3 gap-2 mb-5">
+        <div class="bg-primary-50 rounded-xl p-3 text-center">
+          <p class="text-lg font-bold text-primary-700" id="stat-sessions">0</p>
+          <p class="text-[10px] text-primary-500 font-medium">Sessions</p>
+        </div>
+        <div class="bg-warm-50 rounded-xl p-3 text-center">
+          <p class="text-lg font-bold text-warm-500" id="stat-essays">0</p>
+          <p class="text-[10px] text-warm-500 font-medium">Drafts</p>
+        </div>
+        <div class="bg-green-50 rounded-xl p-3 text-center">
+          <p class="text-lg font-bold text-green-600" id="stat-streak">0</p>
+          <p class="text-[10px] text-green-500 font-medium">Day Streak</p>
+        </div>
+      </div>
+
+      <!-- Mode Selection Cards -->
+      <div class="space-y-3">
+        <button onclick="startMode('close-read')" class="mode-card w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-start gap-3 text-left hover:shadow-md transition">
+          <div class="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl">🔍</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-gray-800 text-sm">Close Reading Coach</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Guided analysis with Socratic questions to deepen your understanding</p>
+          </div>
+          <svg class="w-5 h-5 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onclick="startMode('thesis')" class="mode-card w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-start gap-3 text-left hover:shadow-md transition">
+          <div class="w-12 h-12 bg-warm-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl">💡</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-gray-800 text-sm">Thesis Builder</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Craft strong thesis statements aligned with your rubric criteria</p>
+          </div>
+          <svg class="w-5 h-5 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onclick="startMode('essay-eval')" class="mode-card w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-start gap-3 text-left hover:shadow-md transition">
+          <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl">📝</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-gray-800 text-sm">Essay Evaluator</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Get rubric-based feedback with clear explanations to improve</p>
+          </div>
+          <svg class="w-5 h-5 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onclick="startMode('free-chat')" class="mode-card w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-start gap-3 text-left hover:shadow-md transition">
+          <div class="w-12 h-12 bg-accent-100 rounded-xl flex items-center justify-center flex-shrink-0">
+            <span class="text-2xl">💬</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-gray-800 text-sm">Free Discussion</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Chat about any text, theme, or literary concept</p>
+          </div>
+          <svg class="w-5 h-5 text-gray-300 flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <!-- Saved Passages -->
+      <div id="saved-passages-section" class="mt-5 hidden">
+        <h3 class="text-sm font-semibold text-gray-700 mb-2">📌 Class Passages</h3>
+        <div id="saved-passages-list" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- Chat Screen -->
+    <div id="screen-chat" class="hidden flex flex-col h-full">
+      <!-- Chat Header -->
+      <div class="bg-white border-b px-4 py-3 flex items-center gap-3">
+        <button onclick="showScreen('home')" class="p-1">
+          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-gray-800 text-sm truncate" id="chat-mode-title">Close Reading</h3>
+          <p class="text-[10px] text-gray-400" id="chat-mode-subtitle">Guided analysis</p>
+        </div>
+        <button onclick="clearChat()" class="text-xs text-primary-500 font-medium px-3 py-1.5 rounded-lg hover:bg-primary-50 transition">New</button>
+      </div>
+
+      <!-- Messages -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3" style="min-height: 0;"></div>
+
+      <!-- Input Area -->
+      <div class="bg-white border-t p-3">
+        <div id="passage-input-area" class="hidden mb-2">
+          <textarea id="passage-text" rows="3" class="w-full rounded-xl border border-gray-200 p-3 text-sm resize-none" placeholder="Paste your passage or text here..."></textarea>
+          <button onclick="submitPassage()" class="mt-1 w-full bg-primary-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-primary-700 transition">Analyze This Passage 🔍</button>
+        </div>
+        <div id="essay-input-area" class="hidden mb-2">
+          <textarea id="essay-text" rows="4" class="w-full rounded-xl border border-gray-200 p-3 text-sm resize-none" placeholder="Paste your essay draft here for evaluation..."></textarea>
+          <button onclick="submitEssay()" class="mt-1 w-full bg-green-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-green-700 transition">Evaluate My Essay 📝</button>
+        </div>
+        <div class="flex gap-2" id="chat-input-row">
+          <textarea id="chat-input" rows="1" class="flex-1 rounded-xl border border-gray-200 p-3 text-sm resize-none" placeholder="Type your response..." onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+          <button onclick="sendMessage()" id="send-btn" class="w-11 h-11 bg-primary-600 text-white rounded-xl flex items-center justify-center hover:bg-primary-700 transition flex-shrink-0 self-end">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Teacher Screen -->
+    <div id="screen-teacher" class="hidden p-4 animate-fade">
+      <div class="flex items-center gap-3 mb-5">
+        <button onclick="showScreen('home')" class="p-1">
+          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <h2 class="text-lg font-bold text-gray-800">🍎 Teacher Dashboard</h2>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex gap-2 mb-5">
+        <button onclick="switchTeacherTab('rubric')" id="tab-rubric" class="tab-active flex-1 py-2.5 rounded-xl text-sm font-medium transition">Rubric</button>
+        <button onclick="switchTeacherTab('passages')" id="tab-passages" class="tab-inactive flex-1 py-2.5 rounded-xl text-sm font-medium transition">Passages</button>
+        <button onclick="switchTeacherTab('prompts')" id="tab-prompts" class="tab-inactive flex-1 py-2.5 rounded-xl text-sm font-medium transition">Prompts</button>
+      </div>
+
+      <!-- Rubric Tab -->
+      <div id="teacher-rubric" class="space-y-4">
+        <p class="text-xs text-gray-500">Define your essay rubric criteria. Students will see these when building theses and evaluating essays.</p>
+        <div id="rubric-criteria-list" class="space-y-3"></div>
+        <button onclick="addRubricCriterion()" class="w-full border-2 border-dashed border-primary-300 rounded-xl py-3 text-primary-600 text-sm font-medium hover:bg-primary-50 transition">+ Add Criterion</button>
+        <button onclick="saveRubric()" class="w-full bg-primary-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-primary-700 transition">Save Rubric ✅</button>
+      </div>
+
+      <!-- Passages Tab -->
+      <div id="teacher-passages" class="hidden space-y-4">
+        <p class="text-xs text-gray-500">Add passages for students to analyze. They'll appear on the home screen.</p>
+        <div>
+          <input id="passage-title" class="w-full rounded-xl border border-gray-200 p-3 text-sm mb-2" placeholder="Title (e.g., 'Gatsby Ch. 1 Opening')">
+          <input id="passage-author" class="w-full rounded-xl border border-gray-200 p-3 text-sm mb-2" placeholder="Author / Source">
+          <textarea id="passage-content" rows="5" class="w-full rounded-xl border border-gray-200 p-3 text-sm resize-none" placeholder="Paste the passage text here..."></textarea>
+        </div>
+        <button onclick="addPassage()" class="w-full bg-primary-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-primary-700 transition">Add Passage 📌</button>
+        <div id="teacher-passages-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Prompts Tab -->
+      <div id="teacher-prompts" class="hidden space-y-4">
+        <p class="text-xs text-gray-500">Create custom essay prompts for your class.</p>
+        <div>
+          <input id="prompt-title" class="w-full rounded-xl border border-gray-200 p-3 text-sm mb-2" placeholder="Prompt title">
+          <textarea id="prompt-content" rows="4" class="w-full rounded-xl border border-gray-200 p-3 text-sm resize-none" placeholder="Write the full essay prompt..."></textarea>
+        </div>
+        <button onclick="addPrompt()" class="w-full bg-primary-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-primary-700 transition">Add Prompt ✏️</button>
+        <div id="teacher-prompts-list" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="screen-settings" class="hidden p-4 animate-fade">
+      <div class="flex items-center gap-3 mb-5">
+        <button onclick="showScreen('home')" class="p-1">
+          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <h2 class="text-lg font-bold text-gray-800">⚙️ Settings</h2>
+      </div>
+      <div class="space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+          <label class="text-sm font-medium text-gray-700 block mb-2">Your Name</label>
+          <input id="user-name" class="w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder="Enter your name" onchange="saveSetting('userName', this.value)">
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+          <label class="text-sm font-medium text-gray-700 block mb-2">Grade Level</label>
+          <select id="grade-level" class="w-full rounded-xl border border-gray-200 p-3 text-sm" onchange="saveSetting('gradeLevel', this.value)">
+            <option value="9">9th Grade</option>
+            <option value="10">10th Grade</option>
+            <option value="11">11th Grade</option>
+            <option value="12">12th Grade</option>
+            <option value="AP">AP Literature</option>
+            <option value="IB">IB English</option>
+          </select>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+          <label class="text-sm font-medium text-gray-700 block mb-2">Class Code (optional)</label>
+          <div class="flex gap-2">
+            <input id="class-code" class="flex-1 rounded-xl border border-gray-200 p-3 text-sm" placeholder="Enter teacher's code">
+            <button onclick="loadClassData()" class="bg-primary-600 text-white px-4 rounded-xl text-sm font-medium hover:bg-primary-700 transition">Load</button>
+          </div>
+        </div>
+        <button onclick="resetAll()" class="w-full text-red-500 text-sm font-medium py-3 hover:bg-red-50 rounded-xl transition">Reset All Data</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg z-50 hidden transition-opacity"></div>
+
+<script>
+// === Global State ===
+let currentScreen = 'home';
+let currentMode = null;
+let chatHistory = [];
+let isLoading = false;
+
+// AI tracking globals
+window.totalAIInputTokens = 0;
+window.totalAIOutputTokens = 0;
+window.totalAITime = 0;
+window.aiTimeByAlias = {};
+
+// === Data Helpers ===
+function getData(key, fallback) {
+  try {
+    const d = localStorage.getItem('litcoach_' + key);
+    return d ? JSON.parse(d) : fallback;
+  } catch { return fallback; }
+}
+function setData(key, value) {
+  localStorage.setItem('litcoach_' + key, JSON.stringify(value));
+}
+function saveSetting(key, value) {
+  const settings = getData('settings', {});
+  settings[key] = value;
+  setData('settings', settings);
+  updateGreeting();
+}
+function getSetting(key, fallback) {
+  return getData('settings', {})[key] || fallback;
+}
+
+// === AI Call with retries ===
+async function callAI(prompt, retries = 3) {
+  const startTime = Date.now();
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      const res = await fetch('https://16504442930.work/run_prompt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          alias: 'genericAI',
+          params: { prompt }
+        })
+      });
+      if (!res.ok) {
+        const errorText = await res.text();
+        if (attempt === retries - 1) {
+          const friendly = await formatError(errorText);
+          throw new Error(friendly);
+        }
+        continue;
+      }
+      const data = await res.json();
+      const elapsed = Date.now() - startTime;
+      window.totalAITime += elapsed;
+      window.aiTimeByAlias['genericAI'] = (window.aiTimeByAlias['genericAI'] || 0) + elapsed;
+      if (data.input_tokens) window.totalAIInputTokens += data.input_tokens;
+      if (data.output_tokens) window.totalAIOutputTokens += data.output_tokens;
+      return data;
+    } catch (e) {
+      if (attempt === retries - 1) throw e;
+    }
+  }
+}
+
+async function formatError(errorText) {
+  try {
+    const res = await fetch('https://16504442930.work/run_prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        alias: 'genericAI',
+        params: {
+          prompt: `You are a helpful assistant. A user got an API error. Reformat this error into a friendly, empowering message that helps them fix it. Include the full original error. Original error: ${errorText}. Return JSON with key "message" as a string.`
+        }
+      })
+    });
+    const data = await res.json();
+    return data.message || `Something went wrong. Please try again. (Error: ${errorText})`;
+  } catch {
+    return `Oops! Something went wrong. Please try again in a moment. (Raw: ${errorText})`;
+  }
+}
+
+// === Screen Management ===
+function showScreen(screen) {
+  document.querySelectorAll('[id^="screen-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('screen-' + screen).classList.remove('hidden');
+  currentScreen = screen;
+  if (screen === 'home') {
+    updateStats();
+    updatePassagesList();
+  }
+  if (screen === 'teacher') {
+    renderRubricEditor();
+    renderTeacherPassages();
+    renderTeacherPrompts();
+  }
+  if (screen === 'settings') {
+    document.getElementById('user-name').value = getSetting('userName', '');
+    document.getElementById('grade-level').value = getSetting('gradeLevel', '10');
+  }
+}
+
+// === Home Screen ===
+function updateGreeting() {
+  const name = getSetting('userName', '');
+  const hour = new Date().getHours();
+  let greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('greeting-text').textContent = `${greeting}${name ? ', ' + name : ''}! 👋`;
+}
+
+function updateStats() {
+  const stats = getData('stats', { sessions: 0, essays: 0, streak: 0, lastDate: null });
+  const today = new Date().toDateString();
+  if (stats.lastDate !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    if (stats.lastDate === yesterday) {
+      stats.streak++;
+    } else if (stats.lastDate !== today) {
+      stats.streak = stats.lastDate ? 0 : 0;
+    }
+  }
+  document.getElementById('stat-sessions').textContent = stats.sessions;
+  document.getElementById('stat-essays').textContent = stats.essays;
+  document.getElementById('stat-streak').textContent = stats.streak;
+}
+
+function updatePassagesList() {
+  const passages = getData('passages', []);
+  const section = document.getElementById('saved-passages-section');
+  const list = document.getElementById('saved-passages-list');
+  if (passages.length === 0) {
+    section.classList.add('hidden');
+    return;
+  }
+  section.classList.remove('hidden');
+  list.innerHTML = passages.map((p, i) => `
+    <button onclick="openPassage(${i})" class="w-full bg-white rounded-xl p-3 shadow-sm border border-gray-100 text-left hover:shadow-md transition">
+      <p class="font-medium text-sm text-gray-800">${escapeHtml(p.title)}</p>
+      <p class="text-xs text-gray-400">${escapeHtml(p.author || 'Unknown')}</p>
+      <p class="text-xs text-gray-500 mt-1 passage-preview">${escapeHtml(p.content.substring(0, 120))}...</p>
+    </button>
+  `).join('');
+}
+
+function openPassage(index) {
+  const passages = getData('passages', []);
+  const p = passages[index];
+  if (!p) return;
+  startMode('close-read');
+  setTimeout(() => {
+    document.getElementById('passage-text').value = p.content;
+    submitPassage();
+  }, 100);
+}
+
+// === Chat Modes ===
+function startMode(mode) {
+  currentMode = mode;
+  chatHistory = [];
+  showScreen('chat');
+  document.getElementById('screen-chat').classList.remove('hidden');
+
+  const titles = {
+    'close-read': ['🔍 Close Reading', 'Guided literary analysis'],
+    'thesis': ['💡 Thesis Builder', 'Rubric-aligned thesis crafting'],
+    'essay-eval': ['📝 Essay Evaluator', 'Rubric-based feedback'],
+    'free-chat': ['💬 Free Discussion', 'Chat about literature']
+  };
+  const [title, subtitle] = titles[mode] || ['Chat', ''];
+  document.getElementById('chat-mode-title').textContent = title;
+  document.getElementById('chat-mode-subtitle').textContent = subtitle;
+
+  const passageArea = document.getElementById('passage-input-area');
+  const essayArea = document.getElementById('essay-input-area');
+  const chatRow = document.getElementById('chat-input-row');
+  passageArea.classList.add('hidden');
+  essayArea.classList.add('hidden');
+  chatRow.classList.remove('hidden');
+
+  const messages = document.getElementById('chat-messages');
+  messages.innerHTML = '';
+
+  if (mode === 'close-read') {
+    passageArea.classList.remove('hidden');
+    chatRow.classList.add('hidden');
+    addBotMessage("Welcome to Close Reading! 🔍\n\nPaste a passage below and I'll guide you through a deep analysis with Socratic questions. I'll help you uncover literary devices, themes, and meaning.\n\n*Tip: You can paste poetry, prose, or any literary excerpt!*");
+  } else if (mode === 'thesis') {
+    const rubric = getData('rubric', []);
+    let rubricInfo = '';
+    if (rubric.length > 0) {
+      rubricInfo = '\n\n**Your current rubric criteria:**\n' + rubric.map(r => `• **${r.name}** (${r.weight}%): ${r.description}`).join('\n');
+    }
+    addBotMessage(`Let's build a strong thesis! 💡\n\nTell me:\n1. What text are you writing about?\n2. What topic or theme are you exploring?\n3. Do you have a specific essay prompt?${rubricInfo}\n\n*I'll help you craft a thesis that addresses your rubric criteria!*`);
+  } else if (mode === 'essay-eval') {
+    essayArea.classList.remove('hidden');
+    chatRow.classList.add('hidden');
+    const rubric = getData('rubric', []);
+    let rubricNote = rubric.length > 0
+      ? `I'll evaluate against your ${rubric.length} rubric criteria.`
+      : 'No custom rubric set — I\'ll use standard literary essay criteria.';
+    addBotMessage(`Ready to evaluate your essay! 📝\n\nPaste your draft below and I'll give you:\n• Score per rubric criterion\n• Specific strengths\n• Actionable improvements\n• Overall assessment\n\n${rubricNote}`);
+  } else if (mode === 'free-chat') {
+    addBotMessage("Hey! I'm your lit buddy 📚\n\nAsk me anything about literature — themes, characters, literary devices, historical context, or just discuss a book you're reading.\n\n*What's on your mind?*");
+  }
+
+  incrementStat('sessions');
+}
+
+function clearChat() {
+  chatHistory = [];
+  startMode(currentMode);
+}
+
+// === Chat Messages ===
+function addBotMessage(text) {
+  const messages = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'flex gap-2 animate-fade';
+  div.innerHTML = `
+    <div class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+      <span class="text-sm">📚</span>
+    </div>
+    <div class="chat-bubble bg-white rounded-2xl rounded-tl-md p-3 shadow-sm border border-gray-100 text-sm text-gray-700 leading-relaxed">
+      ${marked.parse(text)}
+    </div>
+  `;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  chatHistory.push({ role: 'assistant', content: text });
+}
+
+function addUserMessage(text) {
+  const messages = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'flex gap-2 justify-end animate-fade';
+  div.innerHTML = `
+    <div class="chat-bubble bg-primary-600 text-white rounded-2xl rounded-tr-md p-3 shadow-sm text-sm leading-relaxed">
+      ${escapeHtml(text)}
+    </div>
+  `;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  chatHistory.push({ role: 'user', content: text });
+}
+
+function showTyping() {
+  const messages = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.id = 'typing-indicator';
+  div.className = 'flex gap-2 animate-fade';
+  div.innerHTML = `
+    <div class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+      <span class="text-sm">📚</span>
+    </div>
+    <div class="bg-white rounded-2xl rounded-tl-md p-4 shadow-sm border border-gray-100">
+      <div class="flex gap-1.5">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    </div>
+  `;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+// === Send Message ===
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text || isLoading) return;
+
+  addUserMessage(text);
+  input.value = '';
+  input.style.height = 'auto';
+  isLoading = true;
+  showTyping();
+
+  try {
+    const response = await getAIResponse(text);
+    hideTyping();
+    addBotMessage(response);
+  } catch (e) {
+    hideTyping();
+    addBotMessage(`⚠️ ${e.message || 'Something went wrong. Please try again.'}`);
+  }
+  isLoading = false;
+}
+
+async function submitPassage() {
+  const text = document.getElementById('passage-text').value.trim();
+  if (!text || isLoading) return;
+
+  addUserMessage(`[Passage submitted: ${text.substring(0, 80)}...]`);
+  chatHistory.push({ role: 'user', content: `Here is the passage I want to analyze:\n\n${text}` });
+
+  document.getElementById('passage-input-area').classList.add('hidden');
+  document.getElementById('chat-input-row').classList.remove('hidden');
+
+  isLoading = true;
+  showTyping();
+
+  try {
+    const gradeLevel = getSetting('gradeLevel', '10');
+    const prompt = buildCloseReadPrompt(text, gradeLevel);
+    const data = await callAI(prompt);
+    hideTyping();
+    const response = data.response || data.analysis || JSON.stringify(data);
+    addBotMessage(response);
+  } catch (e) {
+    hideTyping();
+    addBotMessage(`⚠️ ${e.message}`);
+  }
+  isLoading = false;
+}
+
+async function submitEssay() {
+  const text = document.getElementById('essay-text').value.trim();
+  if (!text || isLoading) return;
+
+  addUserMessage(`[Essay draft submitted: ${text.length} characters]`);
+  chatHistory.push({ role: 'user', content: `Here is my essay draft for evaluation:\n\n${text}` });
+
+  document.getElementById('essay-input-area').classList.add('hidden');
+  document.getElementById('chat-input-row').classList.remove('hidden');
+
+  isLoading = true;
+  showTyping();
+  incrementStat('essays');
+
+  try {
+    const rubric = getData('rubric', []);
+    const gradeLevel = getSetting('gradeLevel', '10');
+    const prompt = buildEssayEvalPrompt(text, rubric, gradeLevel);
+    const data = await callAI(prompt);
+    hideTyping();
+    const response = data.response || data.evaluation || JSON.stringify(data);
+    addBotMessage(response);
+  } catch (e) {
+    hideTyping();
+    addBotMessage(`⚠️ ${e.message}`);
+  }
+  isLoading = false;
+}
+
+// === AI Prompt Builders ===
+function buildConversationContext() {
+  const recent = chatHistory.slice(-10);
+  return recent.map(m => `${m.role === 'user' ? 'Student' : 'Coach'}: ${m.content}`).join('\n\n');
+}
+
+async function getAIResponse(userMessage) {
+  const gradeLevel = getSetting('gradeLevel', '10');
+  const rubric = getData('rubric', []);
+  const rubricText = rubric.length > 0
+    ? 'Rubric criteria: ' + rubric.map(r => `${r.name} (${r.weight}%): ${r.description}`).join('; ')
+    : '';
+  const context = buildConversationContext();
+
+  let systemPrompt = '';
+  if (currentMode === 'close-read') {
+    systemPrompt = `You are a Socratic literature coach for a grade ${gradeLevel} student. Continue the close reading conversation. Ask probing questions about literary devices, word choice, imagery, tone, themes, and structure. Guide — don't just tell answers. Build on the student's previous responses. Use encouraging language. When they demonstrate insight, acknowledge it and push deeper. ${rubricText}`;
+  } else if (currentMode === 'thesis') {
+    systemPrompt = `You are a thesis-building coach for a grade ${gradeLevel} English student. Help them develop a strong, arguable thesis statement. Ask clarifying questions about their text, topic, and argument. Ensure the thesis is specific, debatable, and aligned with rubric criteria. Offer 2-3 thesis options when appropriate. ${rubricText}`;
+  } else if (currentMode === 'essay-eval') {
+    systemPrompt = `You are an essay feedback coach for a grade ${gradeLevel} student. Continue providing constructive, specific feedback on their writing. Focus on argument strength, evidence use, analysis depth, organization, and style. Be encouraging but honest. ${rubricText}`;
+  } else {
+    systemPrompt = `You are a friendly, knowledgeable literature discussion partner for a grade ${gradeLevel} student. Discuss literary works, themes, characters, devices, and concepts. Be engaging and educational. Use examples. ${rubricText}`;
+  }
+
+  const prompt = `${systemPrompt}
+
+Conversation so far:
+${context}
+
+Student's latest message: ${userMessage}
+
+Respond as the literature coach. Use markdown formatting (bold, bullets, etc.) for clarity. Keep response concise but helpful (under 300 words). Return your response as a JSON object with a single key "response" whose value is a string containing your markdown-formatted reply.`;
+
+  const data = await callAI(prompt);
+  return data.response || 'I had trouble processing that. Could you rephrase?';
+}
+
+function buildCloseReadPrompt(passage, gradeLevel) {
+  return `You are an expert Socratic literature coach guiding a grade ${gradeLevel} student through close reading.
+
+Here is the passage to analyze:
+
+"${passage}"
+
+Provide an initial analysis that:
+1. Identifies the most notable literary devices (2-3) with specific quotes
+2. Notes tone and mood
+3. Identifies potential themes
+4. Ends with 2-3 Socratic questions to guide deeper thinking
+
+Be encouraging and accessible for a high school student. Use markdown formatting. Keep it under 400 words.
+
+Return a JSON object with key "response" as a string containing your markdown-formatted analysis and questions.`;
+}
+
+function buildEssayEvalPrompt(essay, rubric, gradeLevel) {
+  const criteria = rubric.length > 0
+    ? rubric.map(r => `- ${r.name} (${r.weight}%): ${r.description}`).join('\n')
+    : `- Thesis & Argument (25%): Clear, arguable thesis with logical argument structure
+- Evidence & Analysis (30%): Relevant textual evidence with deep analysis
+- Organization (20%): Logical structure with transitions
+- Style & Mechanics (15%): Strong voice, varied sentences, correct grammar
+- Insight & Originality (10%): Fresh perspective and critical thinking`;
+
+  return `You are an expert English teacher evaluating a grade ${gradeLevel} student's literary essay.
+
+Rubric Criteria:
+${criteria}
+
+Student's Essay:
+"${essay}"
+
+Provide a detailed evaluation that includes:
+1. **Overall Score**: X/100 with letter grade
+2. **Per-Criterion Scores**: Score each criterion (out of its weight percentage) with a brief explanation
+3. **Top Strengths**: 2-3 specific things done well with quotes from the essay
+4. **Areas for Improvement**: 2-3 specific, actionable suggestions with examples of how to improve
+5. **Next Steps**: One priority revision task
+
+Be encouraging but honest. Use markdown formatting. Be specific — reference actual sentences from the essay.
+
+Return a JSON object with key "response" as a string containing your markdown-formatted evaluation.`;
+}
+
+// === Input Helpers ===
+function handleChatKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// === Teacher Dashboard ===
+function switchTeacherTab(tab) {
+  ['rubric', 'passages', 'prompts'].forEach(t => {
+    document.getElementById('tab-' + t).className = t === tab ? 'tab-active flex-1 py-2.5 rounded-xl text-sm font-medium transition' : 'tab-inactive flex-1 py-2.5 rounded-xl text-sm font-medium transition';
+    document.getElementById('teacher-' + t).classList.toggle('hidden', t !== tab);
+  });
+}
+
+function renderRubricEditor() {
+  const rubric = getData('rubric', [
+    { name: 'Thesis & Argument', weight: 25, description: 'Clear, arguable thesis with logical argument structure' },
+    { name: 'Evidence & Analysis', weight: 30, description: 'Relevant textual evidence with deep analysis' },
+    { name: 'Organization', weight: 20, description: 'Logical structure with clear transitions' },
+    { name: 'Style & Mechanics', weight: 15, description: 'Strong voice, varied sentences, correct grammar' },
+    { name: 'Insight & Originality', weight: 10, description: 'Fresh perspective and critical thinking' }
+  ]);
+  const list = document.getElementById('rubric-criteria-list');
+  list.innerHTML = rubric.map((c, i) => `
+    <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100 space-y-2">
+      <div class="flex gap-2">
+        <input class="flex-1 rounded-lg border border-gray-200 p-2 text-sm font-medium" value="${escapeHtml(c.name)}" data-rubric="${i}" data-field="name" onchange="updateRubricField(this)">
+        <div class="flex items-center gap-1">
+          <input class="w-14 rounded-lg border border-gray-200 p-2 text-sm text-center" type="number" value="${c.weight}" data-rubric="${i}" data-field="weight" onchange="updateRubricField(this)">
+          <span class="text-xs text-gray-400">%</span>
+        </div>
+        <button onclick="removeRubricCriterion(${i})" class="text-red-400 hover:text-red-600 p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <textarea class="w-full rounded-lg border border-gray-200 p-2 text-xs resize-none" rows="2" data-rubric="${i}" data-field="description" onchange="updateRubricField(this)">${escapeHtml(c.description)}</textarea>
+    </div>
+  `).join('');
+}
+
+function updateRubricField(el) {
+  const rubric = getData('rubric', []);
+  const i = parseInt(el.dataset.rubric);
+  const field = el.dataset.field;
+  rubric[i][field] = field === 'weight' ? parseInt(el.value) : el.value;
+  setData('rubric', rubric);
+}
+
+function addRubricCriterion() {
+  const rubric = getData('rubric', []);
+  rubric.push({ name: 'New Criterion', weight: 10, description: 'Describe this criterion...' });
+  setData('rubric', rubric);
+  renderRubricEditor();
+}
+
+function removeRubricCriterion(i) {
+  const rubric = getData('rubric', []);
+  rubric.splice(i, 1);
+  setData('rubric', rubric);
+  renderRubricEditor();
+}
+
+function saveRubric() {
+  showToast('Rubric saved! ✅');
+}
+
+function addPassage() {
+  const title = document.getElementById('passage-title').value.trim();
+  const author = document.getElementById('passage-author').value.trim();
+  const content = document.getElementById('passage-content').value.trim();
+  if (!title || !content) { showToast('Please add a title and passage text'); return; }
+  const passages = getData('passages', []);
+  passages.push({ title, author, content, date: new Date().toISOString() });
+  setData('passages', passages);
+  document.getElementById('passage-title').value = '';
+  document.getElementById('passage-author').value = '';
+  document.getElementById('passage-content').value = '';
+  renderTeacherPassages();
+  showToast('Passage added! 📌');
+}
+
+function renderTeacherPassages() {
+  const passages = getData('passages', []);
+  const list = document.getElementById('teacher-passages-list');
+  list.innerHTML = passages.map((p, i) => `
+    <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100">
+      <div class="flex justify-between items-start">
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-sm text-gray-800">${escapeHtml(p.title)}</p>
+          <p class="text-xs text-gray-400">${escapeHtml(p.author || '')}</p>
+        </div>
+        <button onclick="removePassage(${i})" class="text-red-400 hover:text-red-600 p-1 flex-shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function removePassage(i) {
+  const passages = getData('passages', []);
+  passages.splice(i, 1);
+  setData('passages', passages);
+  renderTeacherPassages();
+}
+
+function addPrompt() {
+  const title = document.getElementById('prompt-title').value.trim();
+  const content = document.getElementById('prompt-content').value.trim();
+  if (!title || !content) { showToast('Please add a title and prompt'); return; }
+  const prompts = getData('prompts', []);
+  prompts.push({ title, content, date: new Date().toISOString() });
+  setData('prompts', prompts);
+  document.getElementById('prompt-title').value = '';
+  document.getElementById('prompt-content').value = '';
+  renderTeacherPrompts();
+  showToast('Prompt added! ✏️');
+}
+
+function renderTeacherPrompts() {
+  const prompts = getData('prompts', []);
+  const list = document.getElementById('teacher-prompts-list');
+  list.innerHTML = prompts.map((p, i) => `
+    <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-100">
+      <div class="flex justify-between items-start">
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-sm text-gray-800">${escapeHtml(p.title)}</p>
+          <p class="text-xs text-gray-500 mt-1 passage-preview">${escapeHtml(p.content)}</p>
+        </div>
+        <button onclick="removePrompt(${i})" class="text-red-400 hover:text-red-600 p-1 flex-shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function removePrompt(i) {
+  const prompts = getData('prompts', []);
+  prompts.splice(i, 1);
+  setData('prompts', prompts);
+  renderTeacherPrompts();
+}
+
+// === Class Code / Data Sharing ===
+async function loadClassData() {
+  const code = document.getElementById('class-code').value.trim();
+  if (!code) { showToast('Please enter a class code'); return; }
+  try {
+    const res = await fetch(`https://16504442930.work/read?key=litcoach_class_${code}`);
+    if (!res.ok) throw new Error('Class not found');
+    const data = await res.json();
+    if (data.value) {
+      const classData = JSON.parse(data.value);
+      if (classData.rubric) setData('rubric', classData.rubric);
+      if (classData.passages) {
+        const existing = getData('passages', []);
+        setData('passages', [...existing, ...classData.passages]);
+      }
+      if (classData.prompts) setData('prompts', classData.prompts);
+      showToast('Class data loaded! 🎉');
+    }
+  } catch (e) {
+    showToast('Could not load class data. Check the code.');
+  }
+}
+
+// === Utility ===
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.remove('hidden');
+  setTimeout(() => toast.classList.add('hidden'), 2500);
+}
+
+function incrementStat(key) {
+  const stats = getData('stats', { sessions: 0, essays: 0, streak: 0, lastDate: null });
+  stats[key] = (stats[key] || 0) + 1;
+  const today = new Date().toDateString();
+  if (stats.lastDate !== today) {
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    if (stats.lastDate === yesterday || !stats.lastDate) {
+      stats.streak = (stats.streak || 0) + 1;
+    } else {
+      stats.streak = 1;
+    }
+    stats.lastDate = today;
+  }
+  setData('stats', stats);
+}
+
+function resetAll() {
+  if (confirm('Reset all data? This cannot be undone.')) {
+    Object.keys(localStorage).filter(k => k.startsWith('litcoach_')).forEach(k => localStorage.removeItem(k));
+    showToast('All data reset');
+    location.reload();
+  }
+}
+
+// === Init ===
+(function init() {
+  updateGreeting();
+  updateStats();
+  updatePassagesList();
+
+  // Initialize default rubric if none exists
+  if (!getData('rubric', null)) {
+    setData('rubric', [
+      { name: 'Thesis & Argument', weight: 25, description: 'Clear, arguable thesis with logical argument structure' },
+      { name: 'Evidence & Analysis', weight: 30, description: 'Relevant textual evidence with deep analysis' },
+      { name: 'Organization', weight: 20, description: 'Logical structure with clear transitions' },
+      { name: 'Style & Mechanics', weight: 15, description: 'Strong voice, varied sentences, correct grammar' },
+      { name: 'Insight & Originality', weight: 10, description: 'Fresh perspective and critical thinking' }
+    ]);
+  }
+
+  // Fix chat screen height
+  const fixHeight = () => {
+    const vh = window.innerHeight;
+    document.getElementById('app').style.height = vh + 'px';
+  };
+  fixHeight();
+  window.addEventListener('resize', fixHeight);
+})();
+</script>
+</body>
+</html>
